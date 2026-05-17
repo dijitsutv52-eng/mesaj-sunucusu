@@ -1,7 +1,7 @@
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
-const fs = require('fs'); // Dosya okuma/yazma kütüphanesi (Node.js içinde hazırdır)
+const fs = require('fs'); 
 const path = require('path');
 
 const app = express();
@@ -16,7 +16,11 @@ const io = new Server(server, {
 
 const DOSYA_YOLU = path.join(__dirname, 'mesajlar.json');
 
-// Sunucu açıldığında eski mesajları dosyadan okuyan yardımcı fonksiyon
+// 🚀 YENİ: Tarayıcıdan girildiğinde index.html sayfasını göster
+app.get('/', (req, res) => {
+    res.sendFile(path.join(__dirname, 'index.html'));
+});
+
 function mesajlariYukle() {
     try {
         if (fs.existsSync(DOSYA_YOLU)) {
@@ -29,7 +33,6 @@ function mesajlariYukle() {
     return [];
 }
 
-// Yeni mesaj geldiğinde dosyaya kaydeden yardımcı fonksiyon
 function mesajiKaydet(yeniMesaj) {
     try {
         const mevcutMesajlar = mesajlariYukle();
@@ -43,17 +46,23 @@ function mesajiKaydet(yeniMesaj) {
 io.on('connection', (socket) => {
     console.log('Bir kullanıcı bağlandı: ' + socket.id);
 
-    // 🚀 ÖNEMLİ: Yeni bağlanan kullanıcıya eski mesaj geçmişini anında gönderir
     const gecmisMesajlar = mesajlariYukle();
     gecmisMesajlar.forEach((mesaj) => {
         socket.emit('mesaj_al', mesaj);
     });
 
     socket.on('mesaj_gonder', (veri) => {
-        // Gelen mesajı önce dosyaya kaydet
-        mesajiKaydet(veri);
-        // Sonra herkese anlık olarak dağıt
-        io.emit('mesaj_al', veri);
+        const simdi = new Date();
+        const saatBilgisi = simdi.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+
+        const zenginlestirilmisMesaj = {
+            kullanici: veri.kullanici || "Anonim",
+            metin: veri.metin,
+            saat: saatBilgisi
+        };
+
+        mesajiKaydet(zenginlestirilmisMesaj);
+        io.emit('mesaj_al', zenginlestirilmisMesaj);
     });
 
     socket.on('disconnect', () => {
@@ -62,5 +71,5 @@ io.on('connection', (socket) => {
 });
 
 server.listen(3000, () => {
-    console.log('Profesyonel ve kalıcı sunucu 3000 portunda çalışıyor...');
+    console.log('Sunucu 3000 portunda çalışıyor...');
 });
